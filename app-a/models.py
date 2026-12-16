@@ -35,3 +35,14 @@ class OutboxEvent(Base):
     created_at = Column(String, nullable=False)
     published_at = Column(String, nullable=True)
     last_error = Column(Text, nullable=True)
+
+class InboxEvent(Base):
+    __tablename__ = "inbox_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    event_id = Column(String, unique=True, nullable=False)
+    event_type = Column(String, nullable=False)
+    payload = Column(Text, nullable=False)
+    status = Column(String, default="processed", nullable=False)
+    received_at = Column(String, nullable=False)
+    processed_at = Column(String, nullable=True)

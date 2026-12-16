@@ -1,10 +1,14 @@
-
 from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
 from database import engine, Base, SessionLocal
 import models
+
+import json
+import uuid
+from datetime import datetime, timezone
+
 
 Base.metadata.create_all(bind=engine)
 
@@ -39,28 +43,77 @@ def get_assets(db: Session = Depends(get_db)):
     return db.query(models.Asset).all()
 
 
+
+
 @app.post("/assets")
 def create_asset(data: AssetCreate, db: Session = Depends(get_db)):
+
     if data.total_stock < 0 or data.available_stock < 0:
-        raise HTTPException(status_code=400, detail="Stok tidak boleh negatif")
+        raise HTTPException(
+            status_code=400,
+            detail="Stok tidak boleh negatif"
+        )
 
     if data.available_stock > data.total_stock:
-        raise HTTPException(status_code=400, detail="Stok tersedia melebihi total stok")
+        raise HTTPException(
+            status_code=400,
+            detail="Stok tersedia melebihi total stok"
+        )
 
     existing = db.query(models.Asset).filter(
         models.Asset.asset_code == data.asset_code
     ).first()
 
     if existing:
-        raise HTTPException(status_code=400, detail="Kode alat sudah digunakan")
+        raise HTTPException(
+            status_code=400,
+            detail="Kode alat sudah digunakan"
+        )
 
-    asset = models.Asset(**data.model_dump())
+    try:
+        asset = models.Asset(**data.model_dump())
 
-    db.add(asset)
-    db.commit()
-    db.refresh(asset)
+        db.add(asset)
+        db.flush()
 
-    return asset
+        event = {
+            "event_id": str(uuid.uuid4()),
+            "event_type": "asset_created",
+            "asset_id": asset.id,
+            "asset_code": asset.asset_code,
+            "name": asset.name,
+            "category": asset.category,
+            "total_stock": asset.total_stock,
+            "available_stock": asset.available_stock,
+            "condition": asset.condition,
+            "location": asset.location,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+
+        outbox = models.AssetOutboxEvent(
+            event_id=event["event_id"],
+            event_type=event["event_type"],
+            payload=json.dumps(event),
+            status="pending",
+            retry_count=0,
+            created_at=datetime.now(timezone.utc).isoformat()
+        )
+
+        db.add(outbox)
+        db.commit()
+        db.refresh(asset)
+
+        return {
+            "message": "Inventaris berhasil ditambahkan",
+            "asset": asset,
+            "event_id": event["event_id"],
+            "outbox_status": "pending"
+        }
+
+    except Exception:
+        db.rollback()
+        raise
+
 
 
 @app.get("/assets/{asset_id}")
