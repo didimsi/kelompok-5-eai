@@ -1,0 +1,175 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | Lab Komputer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="dashboard-page">
+
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <h2>Lab Komputer</h2>
+            <p>Sistem Peminjaman</p>
+        </div>
+
+        <nav class="sidebar-menu">
+            <a href="dashboard.html" class="active">Dashboard</a>
+            <a href="loans.html">Peminjaman Saya</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <button id="logoutBtn" class="btn-logout">
+                Keluar
+            </button>
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <h1>Dashboard Peminjaman</h1>
+                <p>Kelola pengajuan peminjaman alat laboratorium.</p>
+            </div>
+
+            <div class="user-profile">
+                <span id="userName">Mahasiswa</span>
+                <small id="userNim"></small>
+            </div>
+        </header>
+
+        <section class="welcome-banner">
+            <h2>Selamat Datang!</h2>
+            <p>
+                Pilih alat laboratorium yang tersedia dan ajukan
+                peminjaman sesuai kebutuhanmu.
+            </p>
+        </section>
+
+        <section class="stats-grid">
+
+            <div class="stat-card">
+                <p>Jenis Alat</p>
+                <h2 id="totalAssets">0</h2>
+            </div>
+
+            <div class="stat-card">
+                <p>Stok Tersedia</p>
+                <h2 id="availableStock">0</h2>
+            </div>
+
+            <div class="stat-card">
+                <p>Pengajuan Saya</p>
+                <h2 id="totalLoans">0</h2>
+            </div>
+
+        </section>
+
+        <section class="content-card">
+
+            <div class="section-header">
+                <h2>Katalog Alat Laboratorium</h2>
+                <input
+                    type="search"
+                    id="searchAsset"
+                    placeholder="Cari alat..."
+                >
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Kode Alat</th>
+                            <th>Nama Alat</th>
+                            <th>Kategori</th>
+                            <th>Stok Tersedia</th>
+                            <th>Kondisi</th>
+                            <th>Lokasi</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="assetTable">
+                        <tr>
+                            <td colspan="7">Memuat data alat...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+        <section class="content-card" id="loanSection">
+
+            <div class="section-header">
+                <h2>Form Pengajuan Peminjaman</h2>
+            </div>
+
+            <form id="loanForm">
+
+                <div class="form-grid">
+
+                    <div class="form-group">
+                        <label for="studentId">NIM</label>
+                        <input type="text" id="studentId" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="studentName">Nama Mahasiswa</label>
+                        <input type="text" id="studentName" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="assetId">Pilih Alat</label>
+                        <select id="assetId" required>
+                            <option value="">Pilih alat laboratorium</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="quantity">Jumlah Peminjaman</label>
+                        <input
+                            type="number"
+                            id="quantity"
+                            min="1"
+                            value="1"
+                            required
+                        >
+                    </div>
+
+                </div>
+
+                <div class="form-group">
+                    <label for="purpose">Tujuan Peminjaman</label>
+                    <textarea
+                        id="purpose"
+                        rows="4"
+                        placeholder="Masukkan tujuan peminjaman..."
+                        required
+                    ></textarea>
+                </div>
+
+                <button type="submit" class="btn-primary">
+                    Ajukan Peminjaman
+                </button>
+
+                <p id="loanMessage"></p>
+
+            </form>
+
+        </section>
+
+        <footer class="dashboard-footer">
+            Enterprise Application Integration — Kelompok 5
+        </footer>
+
+    </main>
+
+    <script src="script.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,105 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Peminjaman Saya | Lab Komputer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="dashboard-page">
+
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <h2>Lab Komputer</h2>
+            <p>Sistem Peminjaman</p>
+        </div>
+
+        <nav class="sidebar-menu">
+            <a href="dashboard.html">Dashboard</a>
+            <a href="loans.html" class="active">Peminjaman Saya</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <button id="logoutBtn" class="btn-logout">
+                Keluar
+            </button>
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <h1>Peminjaman Saya</h1>
+                <p>Pantau seluruh pengajuan peminjaman.</p>
+            </div>
+
+            <div class="user-profile">
+                <span id="userName">Mahasiswa</span>
+                <small id="userNim"></small>
+            </div>
+        </header>
+
+        <section class="stats-grid">
+
+            <div class="stat-card">
+                <p>Total Pengajuan</p>
+                <h2 id="totalLoans">0</h2>
+            </div>
+
+            <div class="stat-card">
+                <p>Menunggu Persetujuan</p>
+                <h2 id="pendingLoans">0</h2>
+            </div>
+
+            <div class="stat-card">
+                <p>Disetujui</p>
+                <h2 id="approvedLoans">0</h2>
+            </div>
+
+        </section>
+
+        <section class="content-card">
+
+            <div class="section-header">
+                <h2>Riwayat Peminjaman</h2>
+
+                <select id="statusFilter">
+                    <option value="all">Semua Status</option>
+                    <option value="pending">Menunggu</option>
+                    <option value="approved">Disetujui</option>
+                    <option value="rejected">Ditolak</option>
+                    <option value="cancelled">Dibatalkan</option>
+                </select>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID Peminjaman</th>
+                            <th>Nama Alat</th>
+                            <th>Jumlah</th>
+                            <th>Tujuan</th>
+                            <th>Tanggal</th>
+                            <th>Status</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="loanTable"></tbody>
+                </table>
+            </div>
+
+        </section>
+
+        <footer class="dashboard-footer">
+            Enterprise Application Integration — Kelompok 5
+        </footer>
+
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>

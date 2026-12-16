@@ -1,0 +1,66 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | Lab Komputer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="login-page">
+
+    <div class="login-container">
+        <div class="login-info">
+            <span class="brand">LAB KOMPUTER</span>
+
+            <h1>Sistem Peminjaman Alat Laboratorium</h1>
+
+            <p>
+                Ajukan peminjaman alat laboratorium komputer
+                dan pantau status pengajuan secara online.
+            </p>
+        </div>
+
+        <div class="login-form">
+            <h2>Selamat Datang</h2>
+            <p>Silakan masuk menggunakan akun mahasiswa.</p>
+
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="studentId">NIM</label>
+                    <input
+                        type="text"
+                        id="studentId"
+                        placeholder="Masukkan NIM"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input
+                        type="password"
+                        id="password"
+                        placeholder="Masukkan password"
+                        required
+                    >
+                </div>
+
+                <button type="submit" class="btn-primary">
+                    Masuk
+                </button>
+
+                <p id="loginMessage"></p>
+            </form>
+
+            <div class="login-footer">
+                Sistem Peminjaman Laboratorium Komputer
+                <br>
+                Enterprise Application Integration — Kelompok 5
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

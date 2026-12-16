@@ -1,0 +1,79 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detail Peminjaman | Lab Komputer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="dashboard-page">
+
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <h2>Lab Komputer</h2>
+            <p>Sistem Peminjaman</p>
+        </div>
+
+        <nav class="sidebar-menu">
+            <a href="dashboard.html">Dashboard</a>
+            <a href="loans.html" class="active">Peminjaman Saya</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <button id="logoutBtn" class="btn-logout">
+                Keluar
+            </button>
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <h1>Detail Peminjaman</h1>
+                <p>Informasi pengajuan alat laboratorium.</p>
+            </div>
+
+            <div class="user-profile">
+                <span id="userName">Mahasiswa</span>
+                <small id="userNim"></small>
+            </div>
+        </header>
+
+        <a href="loans.html" class="btn-secondary">
+            Kembali ke Riwayat
+        </a>
+
+        <section class="content-card">
+
+            <div class="section-header">
+                <h2>Informasi Peminjaman</h2>
+                <span id="detailStatus"></span>
+            </div>
+
+            <div id="loanDetail" class="detail-grid">
+                <p>Memuat data peminjaman...</p>
+            </div>
+
+            <div class="detail-actions">
+                <button id="cancelLoanBtn"
+                        class="btn-danger"
+                        hidden>
+                    Batalkan Peminjaman
+                </button>
+            </div>
+
+            <p id="detailMessage"></p>
+
+        </section>
+
+        <footer class="dashboard-footer">
+            Enterprise Application Integration — Kelompok 5
+        </footer>
+
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>

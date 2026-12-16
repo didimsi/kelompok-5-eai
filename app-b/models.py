@@ -21,3 +21,10 @@ class ProcessedLoanEvent(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     loan_id = Column(Integer, unique=True, nullable=False)
+
+
+class ProcessedLoanCancellation(Base):
+    __tablename__ = "processed_loan_cancellations"
+
+    id = Column(Integer, primary_key=True, index=True)
+    loan_id = Column(Integer, unique=True, nullable=False)

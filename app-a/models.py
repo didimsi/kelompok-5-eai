@@ -1,5 +1,5 @@
 
-from sqlalchemy import Column, Integer, String
+from sqlalchemy import Column, Integer, String, Text
 from database import Base
 
 class Loan(Base):
@@ -19,3 +19,19 @@ class ProcessedLoanEvent(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     loan_id = Column(Integer, unique=True, nullable=False)
+
+
+class OutboxEvent(Base):
+    __tablename__ = "outbox_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    message_id = Column(String, unique=True, nullable=False)
+    correlation_id = Column(String, nullable=False)
+    event_type = Column(String, nullable=False)
+    routing_key = Column(String, nullable=False)
+    payload = Column(Text, nullable=False)
+    status = Column(String, default="pending", nullable=False)
+    retry_count = Column(Integer, default=0, nullable=False)
+    created_at = Column(String, nullable=False)
+    published_at = Column(String, nullable=True)
+    last_error = Column(Text, nullable=True)
