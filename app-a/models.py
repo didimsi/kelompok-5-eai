@@ -1,0 +1,21 @@
+
+from sqlalchemy import Column, Integer, String
+from database import Base
+
+class Loan(Base):
+    __tablename__ = "loans"
+
+    id = Column(Integer, primary_key=True, index=True)
+    student_id = Column(String, nullable=False)
+    student_name = Column(String, nullable=False)
+    asset_id = Column(Integer, nullable=False)
+    quantity = Column(Integer, default=1)
+    purpose = Column(String, nullable=False)
+    status = Column(String, default="pending")
+    created_at = Column(String, nullable=False)
+
+class ProcessedLoanEvent(Base):
+    __tablename__ = "processed_loan_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    loan_id = Column(Integer, unique=True, nullable=False)

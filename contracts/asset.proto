@@ -1,0 +1,18 @@
+
+syntax = "proto3";
+
+service AssetService {
+    rpc CheckAssetAvailability (AvailabilityRequest)
+        returns (AvailabilityResponse);
+}
+
+message AvailabilityRequest {
+    int32 asset_id = 1;
+    int32 quantity = 2;
+}
+
+message AvailabilityResponse {
+    bool available = 1;
+    int32 available_stock = 2;
+    string message = 3;
+}
