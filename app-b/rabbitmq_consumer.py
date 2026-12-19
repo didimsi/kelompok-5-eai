@@ -1,34 +1,18 @@
 
-import pika
-import json
+from database import Base, engine
 
-def callback(ch, method, properties, body):
-    loan_data = json.loads(body)
+from rabbitmq_reliability import start_reliable_consumer
+from loan_workflow import process_loan_request
 
-    print("Pesan peminjaman diterima:")
-    print(json.dumps(loan_data, indent=4))
-
-    ch.basic_ack(delivery_tag=method.delivery_tag)
+import models
 
 
-connection = pika.BlockingConnection(
-    pika.ConnectionParameters(host="localhost")
-)
+Base.metadata.create_all(bind=engine)
 
-channel = connection.channel()
 
-channel.queue_declare(
-    queue="loan_events",
-    durable=True
-)
+if __name__ == "__main__":
 
-channel.basic_qos(prefetch_count=1)
-
-channel.basic_consume(
-    queue="loan_events",
-    on_message_callback=callback
-)
-
-print("Consumer App B sedang menunggu pesan...")
-
-channel.start_consuming()
+    start_reliable_consumer(
+        queue_name="loan_events",
+        handler=process_loan_request
+    )

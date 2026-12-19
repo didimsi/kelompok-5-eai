@@ -1,10 +1,11 @@
+import os
 
 import pika
 import json
 
 def publish_loan_event(loan_data):
     connection = pika.BlockingConnection(
-        pika.ConnectionParameters(host="localhost")
+        pika.ConnectionParameters(host=os.getenv("RABBITMQ_HOST", "localhost"))
     )
 
     channel = connection.channel()
@@ -33,7 +34,7 @@ def publish_loan_event(loan_data):
 
 def publish_loan_approved_event(loan_data):
     connection = pika.BlockingConnection(
-        pika.ConnectionParameters(host="localhost")
+        pika.ConnectionParameters(host=os.getenv("RABBITMQ_HOST", "localhost"))
     )
 
     channel = connection.channel()
@@ -60,7 +61,7 @@ def publish_loan_approved_event(loan_data):
 
 def publish_loan_cancelled_event(loan_data):
     connection = pika.BlockingConnection(
-        pika.ConnectionParameters(host="localhost")
+        pika.ConnectionParameters(host=os.getenv("RABBITMQ_HOST", "localhost"))
     )
 
     channel = connection.channel()

@@ -41,3 +41,27 @@ class AssetOutboxEvent(Base):
     created_at = Column(String, nullable=False)
     published_at = Column(String, nullable=True)
     last_error = Column(Text, nullable=True)
+
+
+class LoanRequest(Base):
+    __tablename__ = "loan_requests"
+
+    loan_id = Column(Integer, primary_key=True)
+    message_id = Column(String, unique=True, nullable=False)
+    correlation_id = Column(String, nullable=False)
+
+    student_id = Column(String, nullable=False)
+    student_name = Column(String, nullable=False)
+
+    asset_id = Column(Integer, nullable=False)
+    quantity = Column(Integer, nullable=False)
+    purpose = Column(Text, nullable=False)
+
+    status = Column(String, default="pending", nullable=False)
+
+    aggregate_version = Column(
+        Integer, default=1, nullable=False
+    )
+
+    created_at = Column(String, nullable=False)
+    updated_at = Column(String, nullable=False)

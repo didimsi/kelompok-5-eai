@@ -1,86 +1,114 @@
 
-import pika
-import json
 from sqlalchemy.exc import IntegrityError
-from database import SessionLocal
+from database import SessionLocal, Base, engine
+
+from rabbitmq_reliability import start_reliable_consumer
+
 import models
 
 
-def callback(ch, method, properties, body):
-    loan_data = json.loads(body)
+Base.metadata.create_all(bind=engine)
+
+
+def process_approval_event(loan_data):
+
     db = SessionLocal()
 
     try:
-        loan_id = loan_data["loan_id"]
 
-        # Periksa apakah pengajuan sudah pernah diproses
-        existing_event = db.query(models.ProcessedLoanEvent).filter(
+        loan_id = loan_data["loan_id"]
+        asset_id = loan_data["asset_id"]
+        quantity = loan_data["quantity"]
+
+        # Pencegahan duplikasi event
+        existing_event = db.query(
+            models.ProcessedLoanEvent
+        ).filter(
             models.ProcessedLoanEvent.loan_id == loan_id
         ).first()
 
         if existing_event:
-            print(f"Loan ID {loan_id} sudah diproses. Stok tidak dikurangi lagi.")
-            ch.basic_ack(delivery_tag=method.delivery_tag)
+
+            print(
+                f"Loan ID {loan_id} sudah diproses. "
+                "Stok tidak dikurangi lagi."
+            )
+
             return
 
+        # Periksa apakah aset tersedia
         asset = db.query(models.Asset).filter(
-            models.Asset.id == loan_data["asset_id"]
-        ).with_for_update().first()
+            models.Asset.id == asset_id
+        ).first()
 
         if not asset:
-            print("Aset tidak ditemukan")
-            ch.basic_ack(delivery_tag=method.delivery_tag)
-            return
 
-        if asset.available_stock < loan_data["quantity"]:
-            print("Stok tidak mencukupi")
-            ch.basic_ack(delivery_tag=method.delivery_tag)
-            return
+            raise ValueError("Aset tidak ditemukan")
 
-        asset.available_stock -= loan_data["quantity"]
+        # Kurangi stok secara atomik
+        updated = db.query(models.Asset).filter(
+            models.Asset.id == asset_id,
+            models.Asset.available_stock >= quantity
+        ).update(
+            {
+                models.Asset.available_stock:
+                    models.Asset.available_stock - quantity
+            },
+            synchronize_session=False
+        )
 
-        db.add(models.ProcessedLoanEvent(loan_id=loan_id))
+        if updated == 0:
+
+            raise ValueError("Stok tidak mencukupi")
+
+        # Catat event yang sudah diproses
+        db.add(
+            models.ProcessedLoanEvent(
+                loan_id=loan_id
+            )
+        )
+
         db.commit()
 
-        print(f"Loan ID {loan_id} berhasil diproses. Stok dikurangi.")
+        print(
+            f"Loan ID {loan_id} berhasil diproses. "
+            f"Stok dikurangi sebanyak {quantity}."
+        )
 
     except IntegrityError:
-        db.rollback()
-        print("Event sudah pernah diproses. Tidak mengurangi stok.")
 
-    except Exception as e:
         db.rollback()
-        print("Terjadi kesalahan:", e)
-        ch.basic_nack(
-            delivery_tag=method.delivery_tag,
-            requeue=True
-        )
-        return
+
+        existing_event = db.query(
+            models.ProcessedLoanEvent
+        ).filter(
+            models.ProcessedLoanEvent.loan_id == loan_id
+        ).first()
+
+        if existing_event:
+
+            print(
+                f"Event approval Loan ID {loan_id} "
+                "sudah pernah diproses."
+            )
+
+        else:
+
+            raise
+
+    except Exception:
+
+        db.rollback()
+        raise
 
     finally:
+
         db.close()
 
-    ch.basic_ack(delivery_tag=method.delivery_tag)
 
+if __name__ == "__main__":
 
-connection = pika.BlockingConnection(
-    pika.ConnectionParameters(host="localhost")
-)
-
-channel = connection.channel()
-
-channel.queue_declare(
-    queue="loan_approved_events",
-    durable=True
-)
-
-channel.basic_qos(prefetch_count=1)
-
-channel.basic_consume(
-    queue="loan_approved_events",
-    on_message_callback=callback
-)
-
-print("Approval Consumer App B sedang menunggu pesan...")
-
-channel.start_consuming()
+    start_reliable_consumer(
+        queue_name="loan_approved_events",
+        handler=process_approval_event
+    )

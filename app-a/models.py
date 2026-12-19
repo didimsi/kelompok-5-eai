@@ -46,3 +46,17 @@ class InboxEvent(Base):
     status = Column(String, default="processed", nullable=False)
     received_at = Column(String, nullable=False)
     processed_at = Column(String, nullable=True)
+
+
+class LoanStatusProjection(Base):
+    __tablename__ = "loan_status_projections"
+
+    loan_id = Column(Integer, primary_key=True)
+    correlation_id = Column(String, nullable=False)
+    status = Column(String, nullable=False)
+
+    aggregate_version = Column(
+        Integer, nullable=False
+    )
+
+    updated_at = Column(String, nullable=False)

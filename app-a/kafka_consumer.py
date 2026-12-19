@@ -1,142 +1,268 @@
 
+import os
+import sys
+import json
+import time
+
+from pathlib import Path
+from datetime import datetime, timezone
+
 from kafka import KafkaConsumer
-from kafka.errors import KafkaError
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+
+from sqlalchemy.exc import (
+    IntegrityError,
+    OperationalError
+)
 
 from database import SessionLocal, Base, engine
+from kafka_dlq import publish_to_dlq
+
 import models
 
-import json
-from datetime import datetime, timezone
+
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[1])
+)
+
+from contracts.event_validator import validate_contract
 
 
 Base.metadata.create_all(bind=engine)
 
-KAFKA_BOOTSTRAP_SERVERS = "localhost:9092"
-KAFKA_TOPIC = "asset-events"
-KAFKA_GROUP_ID = "app-a-inventory-group"
+
+KAFKA_BOOTSTRAP_SERVERS = os.getenv(
+    "KAFKA_BOOTSTRAP_SERVERS",
+    "localhost:9092"
+)
+
+KAFKA_GROUP_ID = os.getenv(
+    "KAFKA_GROUP_ID",
+    "app-a-inventory-group"
+)
+
+MAX_RETRIES = 5
+BASE_DELAY = 3
 
 
-def validate_event(event):
-    required_fields = [
-        "event_id",
-        "event_type",
-        "asset_id",
-        "asset_code",
-        "name",
-        "available_stock"
-    ]
+def process_event(event, topic):
 
-    if not isinstance(event, dict):
-        raise ValueError("Payload harus berupa JSON object")
+    validate_contract(event, topic)
 
-    for field in required_fields:
-        if field not in event:
-            raise ValueError(f"Field {field} tidak ditemukan")
-
-    if not isinstance(event["asset_id"], int):
-        raise ValueError("asset_id harus berupa integer")
-
-    if not isinstance(event["available_stock"], int):
-        raise ValueError("available_stock harus berupa integer")
-
-    if not isinstance(event["event_id"], str) or not event["event_id"]:
-        raise ValueError("event_id tidak valid")
-
-    if event["event_type"] != "asset_created":
-        raise ValueError("Jenis event tidak didukung")
-
-
-def process_event(event):
-    db: Session = SessionLocal()
+    db = SessionLocal()
 
     try:
-        validate_event(event)
 
         existing = db.query(models.InboxEvent).filter(
             models.InboxEvent.event_id == event["event_id"]
         ).first()
 
         if existing:
+
             print(
-                f"Event {event['event_id']} sudah diproses. "
-                "Tidak diproses ulang."
+                f"Event {event['event_id']} "
+                "sudah diproses."
             )
+
             return
 
-        inbox = models.InboxEvent(
-            event_id=event["event_id"],
-            event_type=event["event_type"],
-            payload=json.dumps(event),
-            status="processed",
-            received_at=datetime.now(timezone.utc).isoformat(),
-            processed_at=datetime.now(timezone.utc).isoformat()
+        inbox_status = "processed"
+
+        if topic == "loan.status.changed":
+
+            loan_id = event["loan_id"]
+            version = event["aggregate_version"]
+
+            if event["transaction_id"] != str(loan_id):
+                raise ValueError(
+                    "transaction_id tidak sesuai loan_id"
+                )
+
+            projection = db.get(
+                models.LoanStatusProjection,
+                loan_id
+            )
+
+            if (
+                projection
+                and version <= projection.aggregate_version
+            ):
+
+                inbox_status = "ignored"
+
+                print(
+                    f"Event versi lama diabaikan: "
+                    f"Loan ID {loan_id}, version {version}"
+                )
+
+            else:
+
+                if projection:
+
+                    if version > projection.aggregate_version + 1:
+                        print("Terdapat loncatan versi event.")
+
+                    projection.status = event["status"]
+                    projection.aggregate_version = version
+                    projection.updated_at = event["occurred_at"]
+                    projection.correlation_id = event["correlation_id"]
+
+                else:
+
+                    db.add(
+                        models.LoanStatusProjection(
+                            loan_id=loan_id,
+                            status=event["status"],
+                            aggregate_version=version,
+                            correlation_id=event["correlation_id"],
+                            updated_at=event["occurred_at"]
+                        )
+                    )
+
+                loan = db.get(models.Loan, loan_id)
+
+                if loan:
+
+                    loan.status = event["status"]
+
+                    print(
+                        f"Loan ID {loan_id} "
+                        f"status menjadi {loan.status}"
+                    )
+
+        timestamp = datetime.now(
+            timezone.utc
+        ).isoformat()
+
+        db.add(
+            models.InboxEvent(
+                event_id=event["event_id"],
+                event_type=event["event_type"],
+                payload=json.dumps(event),
+                status=inbox_status,
+                received_at=timestamp,
+                processed_at=timestamp
+            )
         )
 
-        db.add(inbox)
         db.commit()
 
         print(
-            f"Event inventaris berhasil diterima dan disimpan. "
-            f"Asset ID: {event['asset_id']}, "
-            f"Nama: {event['name']}"
+            f"Event {event['event_id']} "
+            f"berhasil disimpan. Topic: {topic}"
         )
 
     except IntegrityError:
+
         db.rollback()
+
+        existing = db.query(models.InboxEvent).filter(
+            models.InboxEvent.event_id == event["event_id"]
+        ).first()
+
+        if not existing:
+            raise
+
         print("Event duplikat terdeteksi.")
 
     except Exception:
+
         db.rollback()
         raise
 
     finally:
+
         db.close()
+
+
+def process_event_with_retry(event, topic):
+
+    for attempt in range(1, MAX_RETRIES + 1):
+
+        try:
+
+            process_event(event, topic)
+            return
+
+        except OperationalError as error:
+
+            print(
+                f"Retry Kafka {attempt}/{MAX_RETRIES}: "
+                f"{repr(error)}"
+            )
+
+            if attempt == MAX_RETRIES:
+                raise
+
+            time.sleep(
+                BASE_DELAY * (2 ** (attempt - 1))
+            )
 
 
 def start_consumer():
 
     consumer = KafkaConsumer(
-        KAFKA_TOPIC,
+        "asset-events",
+        "loan.status.changed",
         bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS,
         group_id=KAFKA_GROUP_ID,
         auto_offset_reset="earliest",
-        enable_auto_commit=False,
-        value_deserializer=lambda value: json.loads(
-            value.decode("utf-8")
-        ),
-        consumer_timeout_ms=1000
+        enable_auto_commit=False
     )
 
-    print("Kafka Consumer App A sedang menunggu event...")
+    print("Kafka Consumer App A berjalan.")
+    print(f"Consumer Group: {KAFKA_GROUP_ID}")
 
     try:
+
         while True:
+
             records = consumer.poll(
                 timeout_ms=1000,
-                max_records=10
+                max_records=1
             )
 
+            if not records:
+                continue
+
             for messages in records.values():
+
                 for message in messages:
+
                     try:
-                        process_event(message.value)
 
-                        consumer.commit()
+                        event = json.loads(
+                            message.value.decode("utf-8")
+                        )
 
-                    except Exception as error:
-                        print("Gagal memproses event:", error)
+                        process_event_with_retry(
+                            event,
+                            message.topic
+                        )
 
-                        consumer.close()
-                        raise
+                    except (
+                        ValueError,
+                        OperationalError
+                    ) as error:
+
+                        publish_to_dlq(
+                            message,
+                            error
+                        )
+
+            consumer.commit()
+
+            print("Kafka offset berhasil di-commit.")
 
     except KeyboardInterrupt:
+
         print("Kafka Consumer dihentikan.")
 
     finally:
+
         consumer.close()
 
 
 if __name__ == "__main__":
+
     start_consumer()

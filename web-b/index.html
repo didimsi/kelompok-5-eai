@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#142e37">
+<title>LabDesk — Operator Inventaris Lab</title>
+<link rel="stylesheet" href="style.css?v=2">
+<script defer src="config.js?v=2"></script>
+<script defer src="app.js?v=2"></script>
+</head>
+<body>
+<section id="login-screen" class="login-screen">
+  <div class="login-brand">
+    <div class="brand"><span class="brand-icon" data-icon="box"></span><div><strong>LabDesk</strong><small>Laboratorium Komputer</small></div></div>
+    <div class="login-copy"><span class="brand-rule"></span><h1>Kelola peminjaman<br>alat laboratorium.</h1><p>Inventaris, pengajuan mahasiswa, persetujuan, dan penyerahan alat dalam satu tempat.</p>
+    <div class="login-flow"><div><span data-icon="inbox"></span>Pengajuan</div><span data-icon="chevron"></span><div><span data-icon="check"></span>Persetujuan</div><span data-icon="chevron"></span><div><span data-icon="package"></span>Penyerahan</div></div></div>
+    <small>Kelompok 5 · Enterprise Application Integration</small>
+  </div>
+  <div class="login-form-wrap">
+    <form id="login-form" class="login-form">
+      <div class="login-mark" data-icon="lock"></div>
+      <h2>Masuk sebagai operator</h2><p>Gunakan akun operator laboratorium yang sudah dikonfigurasi.</p>
+      <label for="login-id">ID operator</label><input id="login-id" name="operator" autocomplete="username" required placeholder="operator">
+      <label for="login-password">Kata sandi</label><input id="login-password" type="password" autocomplete="current-password" required placeholder="Masukkan kata sandi">
+      <button class="primary full" type="submit" id="login-submit">Masuk <span data-icon="arrow"></span></button>
+      <div id="login-error" class="notice error" role="alert" hidden></div>
+      <div class="connection"><span class="dot" id="login-dot"></span><span id="login-connection">Memeriksa koneksi API...</span></div>
+    </form>
+  </div>
+</section>
+<div class="app-shell" id="app" hidden>
+  <aside class="sidebar">
+    <div class="brand sidebar-brand"><span class="brand-icon" data-icon="box"></span><div><strong>LabDesk</strong><small>Panel Operator</small></div></div>
+    <div class="nav-group"><span class="nav-label">Menu utama</span>
+      <button class="nav active" data-page="dashboard"><span data-icon="dashboard"></span>Ringkasan</button>
+      <button class="nav" data-page="loans"><span data-icon="inbox"></span>Pengajuan <span class="nav-count" id="nav-count" hidden></span></button>
+      <button class="nav" data-page="inventory"><span data-icon="box"></span>Inventaris</button>
+      <button class="nav" data-page="history"><span data-icon="history"></span>Riwayat</button>
+    </div>
+    <div class="sidebar-bottom"><div class="system"><span class="dot" id="api-dot"></span><div><strong id="api-status">Memeriksa API</strong><small id="api-address"></small></div></div><button class="nav logout" id="logout"><span data-icon="logout"></span>Keluar</button></div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <button id="menu-toggle" class="icon-button menu-toggle" aria-label="Buka menu"><span data-icon="menu"></span></button><div class="breadcrumb">Panel operator <span data-icon="chevron"></span> <span id="breadcrumb">Ringkasan</span></div>
+      <div class="top-right"><span class="last-sync" id="last-sync">Belum sinkron</span><button class="icon-button" id="refresh" aria-label="Muat ulang data" title="Muat ulang data"><span data-icon="refresh"></span></button><div class="profile"><div class="avatar" data-icon="user"></div><div><strong id="operator-name">Operator</strong><small>Petugas lab</small></div></div></div>
+    </header>
+    <div class="content">
+      <div id="page-notice" class="notice" role="status" hidden></div>
+      <section class="page" id="page-dashboard">
+        <div class="page-heading"><div><h1>Ringkasan laboratorium</h1><p>Pantau pengajuan peminjaman dan ketersediaan alat.</p></div><button class="primary" data-go="loans"><span data-icon="inbox"></span> Lihat pengajuan</button></div>
+        <div class="stats">
+          <article class="stat"><span class="stat-icon amber" data-icon="clock"></span><div class="stat-label">Menunggu persetujuan</div><strong id="stat-pending">–</strong><small>Pengajuan perlu diproses</small></article>
+          <article class="stat"><span class="stat-icon blue" data-icon="check"></span><div class="stat-label">Disetujui</div><strong id="stat-approved">–</strong><small>Siap untuk diserahkan</small></article>
+          <article class="stat"><span class="stat-icon green" data-icon="package"></span><div class="stat-label">Sudah diserahkan</div><strong id="stat-handed">–</strong><small>Peminjaman tercatat</small></article>
+          <article class="stat"><span class="stat-icon slate" data-icon="box"></span><div class="stat-label">Jenis inventaris</div><strong id="stat-assets">–</strong><small>Alat dalam inventaris</small></article>
+        </div>
+        <div class="dashboard-grid">
+          <section class="panel"><div class="panel-head"><div><h2>Pengajuan perlu ditindaklanjuti</h2><p>Menunggu keputusan atau penyerahan.</p></div><button class="text-button" data-go="loans">Lihat semua <span data-icon="arrow"></span></button></div><div class="table-scroll"><table><thead><tr><th>Mahasiswa / Alat</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="dashboard-loans"></tbody></table></div></section>
+          <section class="panel"><div class="panel-head"><div><h2>Stok inventaris</h2><p>Alat dengan stok tersedia terbatas.</p></div><span class="mini-icon" data-icon="box"></span></div><div id="stock-list" class="stock-list"></div><div class="panel-foot"><button class="text-button" data-go="inventory">Lihat inventaris <span data-icon="arrow"></span></button></div></section>
+        </div>
+      </section>
+      <section class="page" id="page-loans" hidden>
+        <div class="page-heading"><div><h1>Pengajuan peminjaman</h1><p>Tinjau pengajuan mahasiswa, ambil keputusan, dan serahkan alat.</p></div></div>
+        <div class="panel">
+          <div class="filterbar"><div class="tabs" id="loan-tabs"><button data-filter="all" class="selected">Semua</button><button data-filter="pending">Menunggu</button><button data-filter="approved">Disetujui</button></div><label class="search"><span data-icon="search"></span><input id="loan-search" placeholder="Cari mahasiswa, ID, alat..." aria-label="Cari pengajuan"></label></div>
+          <div class="table-scroll"><table><thead><tr><th>ID</th><th>Mahasiswa</th><th>Alat & jumlah</th><th>Keperluan</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="loans-body"></tbody></table></div><div class="panel-foot muted" id="loans-count"></div>
+        </div>
+      </section>
+      <section class="page" id="page-inventory" hidden>
+        <div class="page-heading"><div><h1>Inventaris alat</h1><p>Kelola daftar alat dan pantau stok yang dapat dipinjam.</p></div><button class="primary" id="add-asset"><span data-icon="plus"></span> Tambah inventaris</button></div>
+        <div class="panel"><div class="filterbar"><h2>Daftar inventaris</h2><label class="search"><span data-icon="search"></span><input id="asset-search" placeholder="Cari nama, kode, kategori..." aria-label="Cari inventaris"></label></div><div class="table-scroll"><table><thead><tr><th>Kode / Nama</th><th>Kategori</th><th>Stok tersedia</th><th>Kondisi</th><th>Lokasi</th></tr></thead><tbody id="inventory-body"></tbody></table></div><div class="panel-foot muted" id="inventory-count"></div></div>
+      </section>
+      <section class="page" id="page-history" hidden>
+        <div class="page-heading"><div><h1>Riwayat transaksi</h1><p>Lihat peminjaman yang telah diproses, ditolak, atau dibatalkan.</p></div></div>
+        <div class="panel"><div class="filterbar"><div class="tabs" id="history-tabs"><button data-filter="all" class="selected">Semua</button><button data-filter="handed_over">Diserahkan</button><button data-filter="rejected">Ditolak</button><button data-filter="cancelled">Dibatalkan</button></div><label class="search"><span data-icon="search"></span><input id="history-search" placeholder="Cari transaksi..." aria-label="Cari riwayat"></label></div><div class="table-scroll"><table><thead><tr><th>ID</th><th>Mahasiswa</th><th>Alat & jumlah</th><th>Keperluan</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="history-body"></tbody></table></div><div class="panel-foot muted" id="history-count"></div></div>
+      </section>
+      <footer>LabDesk · Kelompok 5 EAI <span>App B — Inventaris laboratorium</span></footer>
+    </div>
+  </main>
+</div>
+<dialog id="modal"><form id="modal-form"><div class="modal-head"><div><h2 id="modal-title"></h2><p id="modal-description"></p></div><button type="button" class="icon-button" id="modal-close" aria-label="Tutup"><span data-icon="x"></span></button></div><div id="modal-content"></div><div class="notice error" id="modal-error" role="alert" hidden></div><div class="modal-actions"><button type="button" class="secondary" id="modal-cancel">Batal</button><button type="submit" class="primary" id="modal-submit">Simpan</button></div></form></dialog>
+<div class="toast" id="toast" role="status" hidden><span data-icon="check"></span><div id="toast-message"></div><button class="icon-button" id="dismiss-toast" aria-label="Tutup notifikasi"><span data-icon="x"></span></button></div>
+</body></html>

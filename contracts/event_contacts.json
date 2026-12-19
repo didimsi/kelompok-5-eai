@@ -1,0 +1,253 @@
+
+{
+    "loan.status.changed": {
+        "type": "object",
+        "required": [
+            "event_id",
+            "event_type",
+            "schema_version",
+            "correlation_id",
+            "transaction_id",
+            "loan_id",
+            "asset_id",
+            "quantity",
+            "status",
+            "aggregate_version",
+            "occurred_at"
+        ],
+        "properties": {
+            "event_id": {
+                "type": "string",
+                "minLength": 1
+            },
+            "event_type": {
+                "const": "loan.status.changed"
+            },
+            "schema_version": {
+                "const": 1
+            },
+            "correlation_id": {
+                "type": "string",
+                "minLength": 1
+            },
+            "transaction_id": {
+                "type": "string",
+                "minLength": 1
+            },
+            "loan_id": {
+                "type": "integer",
+                "minimum": 1
+            },
+            "asset_id": {
+                "type": "integer",
+                "minimum": 1
+            },
+            "quantity": {
+                "type": "integer",
+                "minimum": 1
+            },
+            "aggregate_version": {
+                "type": "integer",
+                "minimum": 1
+            },
+            "status": {
+                "enum": [
+                    "pending",
+                    "approved",
+                    "rejected",
+                    "cancelled",
+                    "handed_over"
+                ]
+            },
+            "occurred_at": {
+                "type": "string",
+                "minLength": 1
+            }
+        }
+    },
+
+    "loan_events": {
+        "type": "object",
+        "required": [
+            "loan_id",
+            "student_id",
+            "student_name",
+            "asset_id",
+            "quantity",
+            "purpose",
+            "status",
+            "created_at"
+        ],
+        "properties": {
+            "loan_id": {
+                "type": "integer",
+                "minimum": 1
+            },
+            "student_id": {
+                "type": "string",
+                "minLength": 1
+            },
+            "student_name": {
+                "type": "string",
+                "minLength": 1
+            },
+            "asset_id": {
+                "type": "integer",
+                "minimum": 1
+            },
+            "quantity": {
+                "type": "integer",
+                "minimum": 1
+            },
+            "purpose": {
+                "type": "string",
+                "minLength": 1
+            },
+            "status": {
+                "const": "pending"
+            },
+            "created_at": {
+                "type": "string",
+                "minLength": 1
+            },
+            "message_id": {
+                "type": "string",
+                "minLength": 1
+            },
+            "correlation_id": {
+                "type": "string",
+                "minLength": 1
+            }
+        }
+    },
+
+    "loan_approved_events": {
+        "type": "object",
+        "required": [
+            "loan_id",
+            "asset_id",
+            "quantity",
+            "status"
+        ],
+        "properties": {
+            "loan_id": {
+                "type": "integer",
+                "minimum": 1
+            },
+            "asset_id": {
+                "type": "integer",
+                "minimum": 1
+            },
+            "quantity": {
+                "type": "integer",
+                "minimum": 1
+            },
+            "status": {
+                "const": "approved"
+            },
+            "message_id": {
+                "type": "string",
+                "minLength": 1
+            },
+            "correlation_id": {
+                "type": "string",
+                "minLength": 1
+            }
+        }
+    },
+
+    "loan_cancelled_events": {
+        "type": "object",
+        "required": [
+            "loan_id",
+            "asset_id",
+            "quantity",
+            "previous_status",
+            "status"
+        ],
+        "properties": {
+            "loan_id": {
+                "type": "integer",
+                "minimum": 1
+            },
+            "asset_id": {
+                "type": "integer",
+                "minimum": 1
+            },
+            "quantity": {
+                "type": "integer",
+                "minimum": 1
+            },
+            "previous_status": {
+                "const":  ["pending", "approved"]
+            },
+            "status": {
+                "const": "cancelled"
+            },
+            "message_id": {
+                "type": "string",
+                "minLength": 1
+            },
+            "correlation_id": {
+                "type": "string",
+                "minLength": 1
+            }
+        }
+    },
+
+    "asset-events": {
+        "type": "object",
+        "required": [
+            "event_id",
+            "event_type",
+            "asset_id",
+            "asset_code",
+            "name",
+            "total_stock",
+            "available_stock",
+            "created_at"
+        ],
+        "properties": {
+            "event_id": {
+                "type": "string",
+                "minLength": 1
+            },
+            "event_type": {
+                "const": "asset_created"
+            },
+            "asset_id": {
+                "type": "integer",
+                "minimum": 1
+            },
+            "asset_code": {
+                "type": "string",
+                "minLength": 1
+            },
+            "name": {
+                "type": "string",
+                "minLength": 1
+            },
+            "category": {
+                "type": ["string", "null"]
+            },
+            "total_stock": {
+                "type": "integer",
+                "minimum": 0
+            },
+            "available_stock": {
+                "type": "integer",
+                "minimum": 0
+            },
+            "condition": {
+                "type": ["string", "null"]
+            },
+            "location": {
+                "type": ["string", "null"]
+            },
+            "created_at": {
+                "type": "string",
+                "minLength": 1
+            }
+        }
+    }
+}

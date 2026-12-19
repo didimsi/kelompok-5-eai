@@ -1,3 +1,4 @@
+import os
 
 from kafka import KafkaProducer
 from kafka.errors import KafkaError
@@ -6,7 +7,7 @@ import uuid
 from datetime import datetime, timezone
 
 
-KAFKA_BOOTSTRAP_SERVERS = "localhost:9092"
+KAFKA_BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
 KAFKA_TOPIC = "asset-events"
 
 

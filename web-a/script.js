@@ -11,7 +11,8 @@ const statusLabels = {
     pending: "Menunggu",
     approved: "Disetujui",
     rejected: "Ditolak",
-    cancelled: "Dibatalkan"
+    cancelled: "Dibatalkan",
+    handed_over: "Diserahkan"
 };
 
 

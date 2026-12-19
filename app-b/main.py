@@ -1,7 +1,9 @@
 from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
-
+from operator_api import router as operator_router
+from operator_api import require_operator
+from fastapi.middleware.cors import CORSMiddleware
 from database import engine, Base, SessionLocal
 import models
 
@@ -14,7 +16,17 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Inventaris Lab")
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5501",
+        "http://127.0.0.1:5501"
+    ],
+    allow_methods=["*"],
+    allow_headers=["*"]
+)
 
+app.include_router(operator_router)
 def get_db():
     db = SessionLocal()
     try:
@@ -46,8 +58,11 @@ def get_assets(db: Session = Depends(get_db)):
 
 
 @app.post("/assets")
-def create_asset(data: AssetCreate, db: Session = Depends(get_db)):
-
+def create_asset(
+    data: AssetCreate,
+    db: Session = Depends(get_db),
+    operator=Depends(require_operator)
+):
     if data.total_stock < 0 or data.available_stock < 0:
         raise HTTPException(
             status_code=400,

@@ -1,3 +1,4 @@
+import os
 
 import grpc
 import asset_pb2
@@ -6,7 +7,7 @@ import asset_pb2_grpc
 
 def check_asset_availability(asset_id, quantity):
     try:
-        with grpc.insecure_channel("localhost:50051") as channel:
+        with grpc.insecure_channel(os.getenv("GRPC_TARGET", "localhost:50051")) as channel:
             stub = asset_pb2_grpc.AssetServiceStub(channel)
 
             request = asset_pb2.AvailabilityRequest(

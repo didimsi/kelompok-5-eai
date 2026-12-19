@@ -1,0 +1,282 @@
+
+name: kelompok-5-eai-dev
+
+x-python: &python
+  image: kelompok-5-eai-python:dev
+  restart: unless-stopped
+
+x-app-a: &app-a
+  <<: *python
+  working_dir: /app/app-a
+  environment: &env-a
+    PYTHONPATH: /app
+    DATABASE_URL: sqlite:////data/app_a.db
+    ASSET_SERVICE_URL: http://app-b:8002
+    GRPC_TARGET: grpc-server:50051
+    RABBITMQ_HOST: rabbitmq
+    KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  volumes:
+    - ./app-a:/app/app-a
+    - ./contracts:/app/contracts:ro
+    - app-a-data:/data
+
+x-app-b: &app-b
+  <<: *python
+  working_dir: /app/app-b
+  environment: &env-b
+    PYTHONPATH: /app
+    DATABASE_URL: sqlite:////data/app_b.db
+    RABBITMQ_HOST: rabbitmq
+    KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  volumes:
+    - ./app-b:/app/app-b
+    - ./contracts:/app/contracts:ro
+    - app-b-data:/data
+
+services:
+
+  # MIGRASI DATABASE LOKAL
+  db-init:
+    image: kelompok-5-eai-python:dev
+    restart: "no"
+    volumes:
+      - ./app-a:/source-a:ro
+      - ./app-b:/source-b:ro
+      - app-a-data:/data-a
+      - app-b-data:/data-b
+    command:
+      - python
+      - -c
+      - |
+        import shutil
+        from pathlib import Path
+
+        files = [
+            ("/source-a/app_a.db", "/data-a/app_a.db"),
+            ("/source-b/app_b.db", "/data-b/app_b.db")
+        ]
+
+        for src, dst in files:
+            source = Path(src)
+            target = Path(dst)
+
+            if target.exists():
+                print(f"Database sudah tersedia: {target}")
+                continue
+
+            if not source.is_file():
+                raise FileNotFoundError(source)
+
+            temporary = target.with_suffix(".tmp")
+            shutil.copyfile(source, temporary)
+            temporary.replace(target)
+
+            print(f"Database berhasil dipindahkan: {target}")
+
+
+  # RABBITMQ
+  rabbitmq:
+    image: rabbitmq:3-management
+    hostname: "8faa341d7de0"
+    restart: unless-stopped
+    environment:
+      RABBITMQ_NODENAME: rabbit@8faa341d7de0
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+
+  # KAFKA
+  kafka:
+    image: apache/kafka:latest
+    hostname: kafka
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9092:29092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,HOST://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,HOST://localhost:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      interval: 15s
+      timeout: 10s
+      retries: 15
+      start_period: 30s
+
+
+  # API APP A
+  app-a:
+    <<: *app-a
+    build: .
+    environment:
+      <<: *env-a
+      LAB_STUDENT_ID: ${LAB_STUDENT_ID:-12345}
+      LAB_STUDENT_NAME: ${LAB_STUDENT_NAME:-Budi}
+      LAB_DEMO_PASSWORD: ${LAB_DEMO_PASSWORD:-}
+    command: >
+      uvicorn main:app
+      --host 0.0.0.0
+      --port 8001
+      --reload
+    ports:
+      - "127.0.0.1:8001:8001"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+
+  # API APP B
+    # API APP B
+  app-b:
+    <<: *app-b
+    environment:
+      <<: *env-b
+      LAB_OPERATOR_ID: ${LAB_OPERATOR_ID:-operator}
+      LAB_OPERATOR_PASSWORD: ${LAB_OPERATOR_PASSWORD:-}
+    command: >
+      uvicorn main:app
+      --host 0.0.0.0
+      --port 8002
+      --reload
+    ports:
+      - "127.0.0.1:8002:8002"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+
+  # GRPC SERVER
+  grpc-server:
+    <<: *app-b
+    command: python grpc_server.py
+    ports:
+      - "127.0.0.1:50051:50051"
+    depends_on:
+      app-b:
+        condition: service_healthy
+
+
+  # RABBITMQ CONSUMER
+  rabbitmq-consumer:
+    <<: *app-b
+    command: python rabbitmq_consumer.py
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      app-b:
+        condition: service_healthy
+
+
+  # APPROVAL CONSUMER
+  approval-consumer:
+    <<: *app-b
+    command: python rabbitmq_approval_consumer.py
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      app-b:
+        condition: service_healthy
+
+
+  # CANCELLATION CONSUMER
+  cancellation-consumer:
+    <<: *app-b
+    command: python rabbitmq_cancel_consumer.py
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      app-b:
+        condition: service_healthy
+
+
+  # RABBITMQ OUTBOX DISPATCHER
+  rabbitmq-outbox:
+    <<: *app-a
+    command: python outbox_dispatcher.py
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      app-a:
+        condition: service_healthy
+
+
+  # KAFKA CONSUMER
+  kafka-consumer:
+    <<: *app-a
+    command: python kafka_consumer.py
+    depends_on:
+      kafka:
+        condition: service_healthy
+      app-a:
+        condition: service_healthy
+
+
+  # KAFKA OUTBOX DISPATCHER
+  kafka-outbox:
+    <<: *app-b
+    command: python kafka_outbox_dispatcher.py
+    depends_on:
+      kafka:
+        condition: service_healthy
+      app-b:
+        condition: service_healthy
+
+
+  # FRONTEND WEB A
+  web-a:
+    <<: *python
+    working_dir: /app/web-a
+    command: python -m http.server 5500 --bind 0.0.0.0
+    ports:
+      - "127.0.0.1:5500:5500"
+    volumes:
+      - ./web-a:/app/web-a:ro
+
+  web-b:
+    <<: *python
+    working_dir: /app/web-b
+    command: python -m http.server 5501 --bind 0.0.0.0
+    ports:
+      - "127.0.0.1:5501:5501"
+    volumes:
+      - ./web-b:/app/web-b:ro
+
+volumes:
+  app-a-data:
+  app-b-data:
+  kafka-data:
+
+  rabbitmq-data:
+    external: true
+    name: 4b0e2047d154817bd309989c69ed22f3e3e3c6d5de9d613b929cce110c138a17

@@ -1,30 +1,49 @@
+import os
 
 import pika
 import time
 from datetime import datetime
 from database import SessionLocal, Base, engine
+
 import models
 
 
 Base.metadata.create_all(bind=engine)
 
 
+MAX_RETRIES = 5
+POLL_INTERVAL = 3
+MAX_BACKOFF = 60
+
+
+def calculate_backoff(retry_count):
+
+    delay = POLL_INTERVAL * (2 ** (retry_count - 1))
+
+    return min(delay, MAX_BACKOFF)
+
+
 def dispatch_outbox():
+
     db = SessionLocal()
     connection = None
 
     try:
+
         event = db.query(models.OutboxEvent).filter(
             models.OutboxEvent.status == "pending"
-        ).order_by(models.OutboxEvent.id.asc()).first()
+        ).order_by(
+            models.OutboxEvent.id.asc()
+        ).first()
 
         if not event:
-            return
+            return POLL_INTERVAL
 
         try:
+
             connection = pika.BlockingConnection(
                 pika.ConnectionParameters(
-                    host="localhost",
+                    host=os.getenv("RABBITMQ_HOST", "localhost"),
                     socket_timeout=5,
                     blocked_connection_timeout=5
                 )
@@ -53,39 +72,102 @@ def dispatch_outbox():
             )
 
             event.status = "published"
-            event.published_at = datetime.now().astimezone().isoformat()
+
+            event.published_at = (
+                datetime.now().astimezone().isoformat()
+            )
+
             event.last_error = None
 
             db.commit()
 
-            print(f"Event {event.id} berhasil dikirim ke RabbitMQ")
+            print(
+                f"Event {event.id} berhasil dikirim "
+                "ke RabbitMQ"
+            )
 
-        except Exception as e:
+            return POLL_INTERVAL
+
+        except Exception as error:
+
             db.rollback()
 
             event.retry_count += 1
-            event.last_error = str(e)
+            event.last_error = repr(error)
 
-            if event.retry_count >= 5:
+            if event.retry_count >= MAX_RETRIES:
+
                 event.status = "failed"
+
+                db.commit()
+
+                print(
+                    f"Event {event.id} gagal dikirim "
+                    f"setelah {MAX_RETRIES} percobaan."
+                )
+
+                return POLL_INTERVAL
+
+            delay = calculate_backoff(
+                event.retry_count
+            )
 
             db.commit()
 
-            print(f"Gagal mengirim event {event.id}: {e}")
+            print(
+                f"Gagal mengirim event {event.id}. "
+                f"Percobaan: "
+                f"{event.retry_count}/{MAX_RETRIES}. "
+                f"Error: {repr(error)}"
+            )
+
+            print(
+                f"Retry berikutnya dalam {delay} detik."
+            )
+
+            return delay
 
     finally:
+
         if connection and connection.is_open:
-            connection.close()
+
+            try:
+                connection.close()
+
+            except Exception as error:
+                print(
+                    "Gagal menutup koneksi:",
+                    repr(error)
+                )
 
         db.close()
 
 
-print("Outbox Dispatcher App A sedang berjalan...")
+if __name__ == "__main__":
 
-while True:
+    print("Outbox Dispatcher App A sedang berjalan...")
+    print("Exponential Backoff aktif.")
+    print(f"Maksimal percobaan: {MAX_RETRIES}")
+
     try:
-        dispatch_outbox()
-    except Exception as e:
-        print("Dispatcher error:", e)
 
-    time.sleep(3)
+        while True:
+
+            delay = POLL_INTERVAL
+
+            try:
+
+                delay = dispatch_outbox()
+
+            except Exception as error:
+
+                print(
+                    "Dispatcher error:",
+                    repr(error)
+                )
+
+            time.sleep(delay)
+
+    except KeyboardInterrupt:
+
+        print("Outbox Dispatcher App A dihentikan.")
