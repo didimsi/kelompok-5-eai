@@ -6,12 +6,28 @@ import base64
 
 from datetime import datetime, timezone
 from sqlalchemy.exc import OperationalError
-
+from pathlib import Path
+from database import engine
 
 MAX_RETRIES = 5
 BASE_DELAY = 3
 
+WORKER_FLAG = Path(
+    engine.url.database
+).resolve().with_name("loan_worker.off")
 
+
+def get_worker_enabled():
+    return not WORKER_FLAG.exists()
+
+
+def set_worker_enabled(enabled):
+    if enabled:
+        WORKER_FLAG.unlink(missing_ok=True)
+    else:
+        WORKER_FLAG.touch(exist_ok=True)
+
+    return enabled
 class RetryableEventError(Exception):
     pass
 
@@ -154,6 +170,12 @@ def start_reliable_consumer(queue_name, handler):
     channel.basic_qos(prefetch_count=1)
 
     def callback(ch, method, properties, body):
+        if queue_name == "loan_events" and not get_worker_enabled():
+            ch.basic_nack(
+                delivery_tag=method.delivery_tag,
+                requeue=True
+            )
+            return
 
         # Validasi JSON dan kontrak pesan
         try:
@@ -250,24 +272,61 @@ def start_reliable_consumer(queue_name, handler):
 
                 return
 
-    channel.basic_consume(
-        queue=queue_name,
-        on_message_callback=callback
-    )
-
-    print(f"Consumer {queue_name} sedang berjalan...")
+        print(f"Consumer {queue_name} sedang berjalan...")
     print(f"DLQ: {queue_name}_dlq")
     print("Exponential Backoff aktif.")
 
     try:
+        if queue_name != "loan_events":
+            channel.basic_consume(
+                queue=queue_name,
+                on_message_callback=callback
+            )
 
-        channel.start_consuming()
+            channel.start_consuming()
+
+        else:
+            consumer_tag = None
+            last_enabled = None
+
+            while connection.is_open and channel.is_open:
+
+                enabled = get_worker_enabled()
+
+                if consumer_tag not in channel.consumer_tags:
+                    consumer_tag = None
+
+                if enabled and consumer_tag is None:
+
+                    consumer_tag = channel.basic_consume(
+                        queue=queue_name,
+                        on_message_callback=callback
+                    )
+
+                elif not enabled and consumer_tag is not None:
+
+                    channel.basic_cancel(
+                        consumer_tag=consumer_tag
+                    )
+
+                    consumer_tag = None
+
+                if enabled != last_enabled:
+
+                    if enabled:
+                        print("Worker RabbitMQ ON", flush=True)
+                    else:
+                        print("Worker RabbitMQ OFF", flush=True)
+
+                    last_enabled = enabled
+
+                connection.process_data_events(
+                    time_limit=1
+                )
 
     except KeyboardInterrupt:
-
         print("RabbitMQ Consumer dihentikan.")
 
     finally:
-
         if connection.is_open:
             connection.close()

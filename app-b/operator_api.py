@@ -16,7 +16,11 @@ from pydantic import BaseModel
 from database import SessionLocal
 
 from loan_workflow import change_loan_status
-from rabbitmq_reliability import RetryableEventError
+from rabbitmq_reliability import (
+    RetryableEventError,
+    get_worker_enabled,
+    set_worker_enabled
+)
 
 import models
 
@@ -196,3 +200,31 @@ def process_loan(
 
         db.rollback()
         raise
+class WorkerUpdate(BaseModel):
+    enabled: bool
+
+
+@router.get("/worker")
+def get_worker_status(token=Depends(require_operator)):
+
+    enabled = get_worker_enabled()
+
+    return {
+        "enabled": enabled,
+        "status": "on" if enabled else "off"
+    }
+
+
+@router.put("/worker")
+def update_worker_status(
+    data: WorkerUpdate,
+    token=Depends(require_operator)
+):
+
+    enabled = set_worker_enabled(data.enabled)
+
+    return {
+        "message": "Status worker berhasil diperbarui",
+        "enabled": enabled,
+        "status": "on" if enabled else "off"
+    }

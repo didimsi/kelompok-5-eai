@@ -227,3 +227,200 @@ $("add-asset").addEventListener("click",()=>{
  }catch(e){setConnection(false);loginError(e.message)}
 })();
 setInterval(()=>{if(state.session&&!document.hidden&&!state.actionBusy)refresh({quiet:true})},12000);
+
+// =====================================
+// KONTROL WORKER RABBITMQ
+// =====================================
+
+let workerBusy = false;
+
+const workerGetRoute = {
+    method: "GET",
+    path: "/operator/worker"
+};
+
+const workerUpdateRoute = {
+    method: "PUT",
+    path: "/operator/worker"
+};
+
+
+function updateWorkerDisplay(enabled) {
+
+    const status = $("worker-status");
+    const description = $("worker-description");
+
+    if (enabled) {
+
+        status.textContent = "ON";
+        status.className = "worker-badge online";
+
+        description.textContent =
+            "Pemrosesan pengajuan diaktifkan.";
+
+        $("worker-on").disabled = true;
+        $("worker-off").disabled = false;
+
+    } else {
+
+        status.textContent = "OFF";
+        status.className = "worker-badge offline";
+
+        description.textContent =
+            "Pemrosesan pengajuan dijeda.";
+
+        $("worker-on").disabled = false;
+        $("worker-off").disabled = true;
+
+    }
+}
+
+
+async function refreshWorker() {
+
+    if (!state.session || workerBusy) {
+        return;
+    }
+
+    const generation = state.generation;
+    workerBusy = true;
+
+    try {
+
+        const { data } = await call(workerGetRoute);
+
+        if (generation !== state.generation) {
+            return;
+        }
+
+        if (typeof data?.enabled !== "boolean") {
+            throw new Error("Status worker tidak valid.");
+        }
+
+        updateWorkerDisplay(data.enabled);
+
+    } catch (error) {
+
+        if (generation !== state.generation) {
+            return;
+        }
+
+        if (error.status === 401) {
+            logout("Sesi berakhir. Silakan login kembali.");
+            return;
+        }
+
+        $("worker-status").textContent = "Tidak diketahui";
+
+        $("worker-status").className =
+            "worker-badge";
+
+        $("worker-description").textContent =
+            "Status worker tidak dapat diperoleh.";
+
+        $("worker-on").disabled = true;
+        $("worker-off").disabled = true;
+
+    } finally {
+
+        workerBusy = false;
+
+    }
+}
+
+
+async function changeWorkerStatus(enabled) {
+
+    if (!state.session || workerBusy) {
+        return;
+    }
+
+    const generation = state.generation;
+    workerBusy = true;
+
+    $("worker-on").disabled = true;
+    $("worker-off").disabled = true;
+
+    try {
+
+        const { data } = await call(
+            workerUpdateRoute,
+            {
+                body: {
+                    enabled: enabled
+                }
+            }
+        );
+
+        if (generation !== state.generation) {
+            return;
+        }
+
+        if (typeof data?.enabled !== "boolean") {
+            throw new Error("Status worker tidak valid.");
+        }
+
+        updateWorkerDisplay(data.enabled);
+
+        toast(
+            data.enabled
+                ? "Pemrosesan worker diaktifkan."
+                : "Pemrosesan worker dijeda."
+        );
+
+        await refresh();
+
+    } catch (error) {
+
+        if (generation !== state.generation) {
+            return;
+        }
+
+        if (error.status === 401) {
+            logout("Sesi berakhir. Silakan login kembali.");
+            return;
+        }
+
+        toast(
+            "Gagal mengubah status worker: " +
+            error.message
+        );
+
+    } finally {
+
+        workerBusy = false;
+
+        if (
+            state.session &&
+            generation === state.generation
+        ) {
+            await refreshWorker();
+        }
+
+    }
+}
+
+
+$("worker-on").addEventListener("click", () => {
+
+    changeWorkerStatus(true);
+
+});
+
+
+$("worker-off").addEventListener("click", () => {
+
+    changeWorkerStatus(false);
+
+});
+
+
+setInterval(() => {
+
+    if (state.session && !document.hidden) {
+
+        refreshWorker();
+
+    }
+
+}, 4000);

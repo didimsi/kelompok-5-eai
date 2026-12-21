@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#142e37">
 <title>LabDesk — Operator Inventaris Lab</title>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <script defer src="config.js?v=2"></script>
-<script defer src="app.js?v=2"></script>
+<script defer src="app.js?v=3"></script>
 </head>
 <body>
 <section id="login-screen" class="login-screen">
@@ -55,6 +55,40 @@
           <article class="stat"><span class="stat-icon green" data-icon="package"></span><div class="stat-label">Sudah diserahkan</div><strong id="stat-handed">–</strong><small>Peminjaman tercatat</small></article>
           <article class="stat"><span class="stat-icon slate" data-icon="box"></span><div class="stat-label">Jenis inventaris</div><strong id="stat-assets">–</strong><small>Alat dalam inventaris</small></article>
         </div>
+        <section class="panel worker-panel">
+      <div class="worker-info">
+        <div class="worker-icon" data-icon="inbox"></div>
+        <div>
+          <h2>Kontrol Worker RabbitMQ</h2>
+          <p id="worker-description">
+            Memeriksa pengaturan worker...
+          </p>
+          <span id="worker-status" class="worker-badge">
+            Memeriksa
+          </span>
+        </div>
+      </div>
+
+      <div class="worker-actions">
+        <button
+          type="button"
+          class="worker-on"
+          id="worker-on"
+          disabled
+        >
+          ON
+        </button>
+
+        <button
+          type="button"
+          class="worker-off"
+          id="worker-off"
+          disabled
+        >
+          OFF
+        </button>
+      </div>
+    </section>
         <div class="dashboard-grid">
           <section class="panel"><div class="panel-head"><div><h2>Pengajuan perlu ditindaklanjuti</h2><p>Menunggu keputusan atau penyerahan.</p></div><button class="text-button" data-go="loans">Lihat semua <span data-icon="arrow"></span></button></div><div class="table-scroll"><table><thead><tr><th>Mahasiswa / Alat</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="dashboard-loans"></tbody></table></div></section>
           <section class="panel"><div class="panel-head"><div><h2>Stok inventaris</h2><p>Alat dengan stok tersedia terbatas.</p></div><span class="mini-icon" data-icon="box"></span></div><div id="stock-list" class="stock-list"></div><div class="panel-foot"><button class="text-button" data-go="inventory">Lihat inventaris <span data-icon="arrow"></span></button></div></section>

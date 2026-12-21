@@ -3,3 +3,7 @@
 window.LAB_CONFIG = {
   api: "http://localhost:8002"
 };
+
+window.LAB_CONFIG = {
+    api: "http://localhost:8002"
+};
