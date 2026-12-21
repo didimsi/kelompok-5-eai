@@ -140,3 +140,19 @@ docker compose restart rabbitmq-consumer
 ```
 
 Jangan menggunakan `docker compose down -v` untuk shutdown rutin karena volume database dapat terhapus.
+
+### Panduan pengoperasian tambahan
+
+- **Shutdown/aktifkan worker:** gunakan tombol OFF dan ON pada Web B, atau jalankan `docker compose stop rabbitmq-consumer` dan `docker compose start rabbitmq-consumer`. Broker RabbitMQ tetap berjalan.
+- **Membaca DLQ:** buka http://localhost:15672, pilih Queues and Streams, pilih antrean DLQ, lalu gunakan Get messages dengan requeue agar pesan tidak terhapus.
+- **Replay Kafka:** baca ulang event dengan consumer group baru dan offset earliest. Untuk replay aplikasi, gunakan database pengujian terpisah. Contoh inspeksi event:
+
+```powershell
+$group = "replay-test-" + (Get-Date -Format yyyyMMddHHmmss)
+docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server kafka:9092 --topic loan.status.changed --group $group --from-beginning --timeout-ms 10000
+```
+
+- **Backup/restore SQLite:** hentikan seluruh layanan dengan `docker compose stop`. Salin snapshot database kedua aplikasi beserta file pendampingnya ke folder backup di luar Git. Untuk restore, backup keadaan saat ini terlebih dahulu, pastikan semua penulis berhenti, lalu pulihkan pasangan snapshot yang sesuai ke lokasi volume masing-masing. Periksa integritas database dan konsistensi pesan broker sebelum menjalankan `docker compose start`.
+- **Rollback versi:** backup database, simpan perubahan lokal, hentikan layanan, pilih tag sebelumnya (misalnya `git switch --detach final-v1.0`), lalu jalankan `docker compose up -d --build`. Pastikan skema database kompatibel.
+
+Backup/restore, replay dengan database terpisah, serta rollback belum dikonfirmasi melalui pengujian langsung pada versi final.
